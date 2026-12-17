@@ -1,0 +1,94 @@
+- name: Read the port that nginx uses
+  ansible.builtin.slurp:
+    src: "{{ remotebrowser_nginx_upstream_file }}"
+  register: __remotebrowser_upstream
+
+- name: Pick the free port
+  ansible.builtin.set_fact:
+    __remotebrowser_live_port: "{{ __remotebrowser_live_port }}"
+    __remotebrowser_next_port: "{{ remotebrowser_ports | map('int') | difference([__remotebrowser_live_port]) | first }}"
+  vars:
+    __remotebrowser_live_port: "{{ __remotebrowser_upstream.content | b64decode | regex_search(':(\\d+);', '\\1') | first | int }}"
+
+- name: Wait until the server from an earlier deploy has left port {{ __remotebrowser_next_port }}
+  ansible.builtin.command:
+    argv: [systemctl, stop, "remotebrowser@{{ __remotebrowser_next_port }}"]
+  changed_when: false
+
+- name: Link the release to port {{ __remotebrowser_next_port }}
+  ansible.builtin.file:
+    src: "{{ __remotebrowser_release_dir }}"
+    dest: "{{ remotebrowser_instances_dir }}/{{ __remotebrowser_next_port }}"
+    state: link
+    force: true
+
+- name: Write the settings of port {{ __remotebrowser_next_port }}
+  ansible.builtin.copy:
+    content: |
+      PORT={{ __remotebrowser_next_port }}
+      GIT_REV={{ __remotebrowser_revision }}
+    dest: "{{ remotebrowser_config_dir }}/{{ __remotebrowser_next_port }}.env"
+    owner: root
+    group: "{{ remotebrowser_user }}"
+    mode: "0640"
+
+- name: Start the new server
+  block:
+    - name: Start the server on port {{ __remotebrowser_next_port }}
+      ansible.builtin.systemd_service:
+        name: remotebrowser@{{ __remotebrowser_next_port }}
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    - name: Wait until the new server listens
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ __remotebrowser_next_port }}"
+        timeout: "{{ remotebrowser_health_timeout }}"
+
+    - name: Wait until the new server is healthy
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ __remotebrowser_next_port }}/health
+      register: __remotebrowser_health
+      until: __remotebrowser_health.status == 200
+      retries: 10
+      delay: 2
+  rescue:
+    - name: Stop the new server that never became healthy
+      ansible.builtin.systemd_service:
+        name: remotebrowser@{{ __remotebrowser_next_port }}
+        state: stopped
+        enabled: false
+
+    - name: Clear the failure, so the next deploy can use the port
+      ansible.builtin.command:
+        argv: [systemctl, reset-failed, "remotebrowser@{{ __remotebrowser_next_port }}"]
+      changed_when: false
+
+    - name: Fail the deploy while the old server keeps serving
+      ansible.builtin.fail:
+        msg: >-
+          Release {{ __remotebrowser_revision }} never became healthy on port {{ __remotebrowser_next_port }}.
+          The old server on port {{ __remotebrowser_live_port }} still serves. See journalctl -u remotebrowser@{{ __remotebrowser_next_port }}.
+
+- name: Send new connections to the new server
+  ansible.builtin.copy:
+    content: "server 127.0.0.1:{{ __remotebrowser_next_port }};\n"
+    dest: "{{ remotebrowser_nginx_upstream_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Reload nginx
+  ansible.builtin.include_tasks: reload-nginx.yml
+
+- name: Give the old nginx workers time to stop taking connections
+  ansible.builtin.wait_for:
+    timeout: "{{ remotebrowser_proxy_switch_seconds }}"
+
+- name: Stop the old server after it drains its sessions
+  ansible.builtin.systemd_service:
+    name: remotebrowser@{{ __remotebrowser_live_port }}
+    state: stopped
+    enabled: false

@@ -1,0 +1,8 @@
+- name: Deploy Remote Browser
+  hosts: "{{ target | default('remotebrowser') }}"
+  serial: 1
+  tasks:
+    - name: Deploy a revision
+      ansible.builtin.import_role:
+        name: remotebrowser.remotebrowser.remotebrowser
+        tasks_from: deploy

@@ -1,0 +1,68 @@
+- name: Create the release directory
+  ansible.builtin.file:
+    path: "{{ __remotebrowser_release_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ __remotebrowser_archive }}"
+    dest: "{{ __remotebrowser_release_dir }}"
+    creates: "{{ __remotebrowser_release_dir }}/package.json"
+
+- name: Add the VM extensions, which are not in git
+  when: remotebrowser_extensions_src | length > 0
+  vars:
+    __remotebrowser_extensions_archive: "{{ remotebrowser_local_cache }}/extensions-{{ __remotebrowser_revision }}.tar.gz"
+  block:
+    - name: Pack the VM extensions into one file
+      ansible.builtin.command:
+        argv: [tar, -C, "{{ remotebrowser_extensions_src }}", -czf, "{{ __remotebrowser_extensions_archive }}", .]
+        creates: "{{ __remotebrowser_extensions_archive }}"
+      delegate_to: localhost
+      run_once: true
+      become: false
+
+    - name: Unpack the VM extensions
+      ansible.builtin.unarchive:
+        src: "{{ __remotebrowser_extensions_archive }}"
+        dest: "{{ __remotebrowser_release_dir }}/vm/extensions"
+        owner: root
+        group: root
+        mode: u=rwX,go=rX
+
+- name: Install the dependencies
+  ansible.builtin.command:
+    argv: [npm, ci, --omit=dev]
+    chdir: "{{ __remotebrowser_release_dir }}"
+    creates: "{{ __remotebrowser_release_dir }}/node_modules"
+
+- name: Check that the service user can run the VMs
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ remotebrowser_user }}", --, vm/doctor.sh]
+    chdir: "{{ __remotebrowser_release_dir }}"
+  changed_when: false
+
+- name: Build the VM images and snapshots before the release serves
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --wait
+      - --pipe
+      - --collect
+      - --quiet
+      - --unit=remotebrowser-vm-build
+      - --property=User={{ remotebrowser_user }}
+      - --property=Group={{ remotebrowser_user }}
+      - --property=SupplementaryGroups=kvm docker
+      - --property=EnvironmentFile={{ remotebrowser_config_dir }}/env
+      - --working-directory={{ __remotebrowser_release_dir }}
+      - npm
+      - run
+      - vm:build
+  async: "{{ remotebrowser_vm_build_timeout }}"
+  poll: 10
+  register: __remotebrowser_vm_build_result
+  changed_when: "'Building the' in __remotebrowser_vm_build_result.stdout or 'Saving a new' in __remotebrowser_vm_build_result.stdout"

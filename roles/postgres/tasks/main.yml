@@ -1,0 +1,68 @@
+- name: Check that the Postgres password is set
+  ansible.builtin.assert:
+    that: postgres_password | length > 0
+    fail_msg: Set postgres_password, or set postgres_enabled to false and use your own database.
+    quiet: true
+
+- name: Check the Postgres container
+  ansible.builtin.command:
+    argv: [docker, inspect, --format, "{{ '{{' }}.State.Running{{ '}}' }}", "{{ postgres_container }}"]
+  register: __postgres_state
+  changed_when: false
+  failed_when: false
+
+- name: Start the Postgres container
+  when: __postgres_state.rc != 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --detach
+      - --name={{ postgres_container }}
+      - --restart=unless-stopped
+      - --publish=127.0.0.1:{{ postgres_port }}:5432
+      - --volume={{ postgres_volume }}:/var/lib/postgresql/data
+      - --env=POSTGRES_USER={{ postgres_user }}
+      - --env=POSTGRES_DB={{ postgres_db }}
+      - --env=POSTGRES_PASSWORD
+      - "{{ postgres_image }}"
+  environment:
+    POSTGRES_PASSWORD: "{{ postgres_password }}"
+  no_log: true
+  changed_when: true
+
+- name: Wait until Postgres accepts connections
+  ansible.builtin.command:
+    argv: [docker, exec, "{{ postgres_container }}", pg_isready, -U, "{{ postgres_user }}", -d, "{{ postgres_db }}"]
+  register: __postgres_ready
+  until: __postgres_ready.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ postgres_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - remotebrowser-backup.service
+    - remotebrowser-backup.timer
+  register: __postgres_backup_units
+
+- name: Start the daily backup timer
+  ansible.builtin.systemd_service:
+    name: remotebrowser-backup.timer
+    state: started
+    enabled: true
+    daemon_reload: "{{ __postgres_backup_units.changed }}"

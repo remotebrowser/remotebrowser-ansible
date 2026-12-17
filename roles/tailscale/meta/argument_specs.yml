@@ -1,0 +1,7 @@
+argument_specs:
+  main:
+    short_description: Serve HTTPS inside a tailnet
+    options:
+      tailscale_https_target:
+        type: str
+        description: Local address that gets the traffic. It must match remotebrowser_nginx_listen.

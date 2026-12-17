@@ -1,0 +1,6 @@
+profile: production
+exclude_paths:
+  - .collections/
+  - .venv/
+supported_ansible_also:
+  - ">=2.21.0"

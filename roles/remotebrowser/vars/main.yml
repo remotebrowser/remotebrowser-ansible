@@ -1,0 +1,20 @@
+__remotebrowser_mirror: "{{ remotebrowser_local_cache }}/remotebrowser.git"
+__remotebrowser_base_env:
+  NODE_ENV: production
+  HOST: 127.0.0.1
+  HOME: "{{ remotebrowser_data_dir }}"
+  DOCKER_CONFIG: "{{ remotebrowser_data_dir }}/docker"
+  VM_DATA_DIR: "{{ remotebrowser_vm_data_dir }}"
+  SHUTDOWN_TIMEOUT: "{{ remotebrowser_shutdown_timeout }}"
+  TRUSTED_PROXY_HOPS: "{{ remotebrowser_trusted_proxy_hops }}"
+__remotebrowser_merged_env: "{{ __remotebrowser_base_env | combine(remotebrowser_env, remotebrowser_extra_env) }}"
+__remotebrowser_secret_min_length: 32
+__remotebrowser_required_env:
+  - DATABASE_URL
+  - PUBLIC_ORIGIN
+  - RESOURCE_HMAC_SECRET
+  - SESSION_SECRET
+  - SIGNIN_SENDER_EMAIL
+  - SMTP_HOST
+  - SMTP_PASSWORD
+  - SMTP_USER

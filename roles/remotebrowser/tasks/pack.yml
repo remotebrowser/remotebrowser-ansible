@@ -1,0 +1,34 @@
+- name: Fetch the code from GitHub
+  ansible.builtin.git:
+    repo: "{{ remotebrowser_repo }}"
+    dest: "{{ __remotebrowser_mirror }}"
+    version: "{{ remotebrowser_version }}"
+    bare: true
+    update: true
+    accept_newhostkey: true
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Resolve the revision
+  ansible.builtin.command:
+    argv: [git, -C, "{{ __remotebrowser_mirror }}", rev-parse, --short=12, "{{ remotebrowser_version }}^{commit}"]
+  delegate_to: localhost
+  run_once: true
+  become: false
+  changed_when: false
+  register: __remotebrowser_rev_parse
+
+- name: Name the release
+  ansible.builtin.set_fact:
+    __remotebrowser_revision: "{{ __remotebrowser_rev_parse.stdout }}"
+    __remotebrowser_release_dir: "{{ remotebrowser_releases_dir }}/{{ __remotebrowser_rev_parse.stdout }}"
+    __remotebrowser_archive: "{{ remotebrowser_local_cache }}/remotebrowser-{{ __remotebrowser_rev_parse.stdout }}.tar.gz"
+
+- name: Archive the revision
+  ansible.builtin.command:
+    argv: [git, -C, "{{ __remotebrowser_mirror }}", archive, --format=tar.gz, --output, "{{ __remotebrowser_archive }}", "{{ __remotebrowser_revision }}"]
+    creates: "{{ __remotebrowser_archive }}"
+  delegate_to: localhost
+  run_once: true
+  become: false

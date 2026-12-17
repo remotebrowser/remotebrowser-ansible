@@ -1,0 +1,21 @@
+- name: Check the operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.os_family == 'Debian'
+      - ansible_facts.service_mgr == 'systemd'
+      - ansible_facts.architecture in ['x86_64', 'aarch64']
+    fail_msg: Remote Browser needs Debian or Ubuntu with systemd, on x86_64 or aarch64.
+    quiet: true
+
+- name: Look for the KVM device
+  ansible.builtin.stat:
+    path: /dev/kvm
+  register: __remotebrowser_kvm
+
+- name: Check that KVM is available
+  ansible.builtin.assert:
+    that: __remotebrowser_kvm.stat.ischr | default(false)
+    fail_msg: >-
+      /dev/kvm is missing, and browser VMs are too slow without KVM.
+      Turn on virtualization in the firmware, or nested virtualization when this host is itself a VM.
+    quiet: true

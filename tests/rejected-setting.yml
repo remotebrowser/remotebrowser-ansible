@@ -1,0 +1,21 @@
+- name: Run the checks with a bad setting
+  block:
+    - name: Check the settings
+      ansible.builtin.include_role:
+        name: remotebrowser.remotebrowser.remotebrowser
+        tasks_from: check-settings
+      vars:
+        remotebrowser_env: "{{ valid_env | combine(bad_setting.override) }}"
+
+    - name: Remember that the checks passed
+      ansible.builtin.set_fact:
+        rejection: none
+  rescue:
+    - name: Remember why the checks failed
+      ansible.builtin.set_fact:
+        rejection: "{{ ansible_failed_result.msg }}"
+
+- name: Check the reason
+  ansible.builtin.assert:
+    that: bad_setting.message in rejection
+    quiet: true

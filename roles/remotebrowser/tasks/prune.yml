@@ -1,0 +1,25 @@
+- name: Find the releases in use
+  ansible.builtin.stat:
+    path: "{{ remotebrowser_instances_dir }}/{{ item }}"
+  loop: "{{ remotebrowser_ports }}"
+  register: __remotebrowser_instances
+
+- name: Find the releases
+  ansible.builtin.find:
+    paths: "{{ remotebrowser_releases_dir }}"
+    file_type: directory
+  register: __remotebrowser_releases
+
+- name: Remove the oldest releases
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ __remotebrowser_newest_first }}"
+  loop_control:
+    extended: true
+  when:
+    - ansible_loop.index > remotebrowser_keep_releases
+    - item not in __remotebrowser_in_use
+  vars:
+    __remotebrowser_newest_first: "{{ __remotebrowser_releases.files | sort(attribute='ctime', reverse=true) | map(attribute='path') }}"
+    __remotebrowser_in_use: "{{ __remotebrowser_instances.results | map(attribute='stat.lnk_source', default='') }}"

@@ -1,0 +1,35 @@
+- name: Test the settings checks
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    secret: "{{ 'x' * 32 }}"
+    valid_env:
+      DATABASE_URL: postgres://user:password@localhost/db
+      PUBLIC_ORIGIN: https://browser.example.com
+      RESOURCE_HMAC_SECRET: "{{ secret }}"
+      SESSION_SECRET: "{{ secret }},{{ secret }}"
+      SIGNIN_SENDER_EMAIL: login@example.com
+      SMTP_HOST: smtp.example.com
+      SMTP_PASSWORD: password
+      SMTP_USER: user
+  tasks:
+    - name: Accept valid settings
+      ansible.builtin.include_role:
+        name: remotebrowser.remotebrowser.remotebrowser
+        tasks_from: check-settings
+      vars:
+        remotebrowser_env: "{{ valid_env }}"
+
+    - name: Reject bad settings
+      ansible.builtin.include_tasks: rejected-setting.yml
+      loop:
+        - {override: {SMTP_USER: ""}, message: "remotebrowser_env: SMTP_USER"}
+        - {override: {PUBLIC_ORIGIN: "http://browser.example.com"}, message: PUBLIC_ORIGIN must be}
+        - {override: {PUBLIC_ORIGIN: "https://browser.example.com/path"}, message: PUBLIC_ORIGIN must be}
+        - {override: {DATABASE_URL: "mysql://localhost/db"}, message: DATABASE_URL must}
+        - {override: {SESSION_SECRET: "{{ secret }},short"}, message: need at least 32}
+        - {override: {RESOURCE_HMAC_SECRET: short}, message: need at least 32}
+      loop_control:
+        loop_var: bad_setting
+        label: "{{ bad_setting.override.keys() | first }}"

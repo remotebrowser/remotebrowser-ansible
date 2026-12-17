@@ -1,0 +1,38 @@
+- name: Read the Tailscale status
+  ansible.builtin.command: tailscale status --json
+  changed_when: false
+  register: __tailscale_status
+
+- name: Check that Tailscale can issue HTTPS certificates
+  ansible.builtin.assert:
+    that:
+      - __tailscale_state.BackendState == 'Running'
+      - __tailscale_state.CertDomains | default([]) | length > 0
+    fail_msg: Log in to Tailscale, and turn on MagicDNS and HTTPS certificates for the tailnet.
+    quiet: true
+  vars:
+    __tailscale_state: "{{ __tailscale_status.stdout | from_json }}"
+
+- name: Read the Tailscale serve config
+  ansible.builtin.command: tailscale serve status --json
+  changed_when: false
+  register: __tailscale_serve
+
+- name: Compare the serve config with this host's name
+  ansible.builtin.set_fact:
+    __tailscale_serve_web: "{{ (__tailscale_serve.stdout | from_json).Web | default({}) }}"
+    __tailscale_serve_expected: "{{ (__tailscale_status.stdout | from_json).CertDomains | first }}:443"
+
+- name: Forget HTTPS that was served under another name
+  ansible.builtin.command:
+    argv: [tailscale, serve, reset]
+  when: __tailscale_serve_web | list | reject('equalto', __tailscale_serve_expected) | list | length > 0
+  changed_when: true
+
+- name: Send HTTPS from Tailscale to the local proxy
+  ansible.builtin.command:
+    argv: [tailscale, serve, --bg, --https=443, "{{ tailscale_https_target }}"]
+  when: >-
+    __tailscale_serve_web | list != [__tailscale_serve_expected]
+    or tailscale_https_target not in __tailscale_serve.stdout
+  changed_when: true

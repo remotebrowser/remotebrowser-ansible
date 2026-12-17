@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the Remote Browser database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/bin/sh -c 'out={{ postgres_backup_dir }}/{{ postgres_db }}-$$(date +%%Y%%m%%dT%%H%%M%%S).dump && docker exec {{ postgres_container }} pg_dump -U {{ postgres_user }} -Fc {{ postgres_db }} > "$$out.partial" && mv "$$out.partial" "$$out"'
+ExecStartPost=/usr/bin/find {{ postgres_backup_dir }} -name '{{ postgres_db }}-*' -mtime +{{ postgres_backup_keep_days }} -delete

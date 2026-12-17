@@ -1,0 +1,33 @@
+- name: Check that the required settings are present
+  ansible.builtin.assert:
+    that: __remotebrowser_missing_env | length == 0
+    fail_msg: "Add these settings to remotebrowser_env: {{ __remotebrowser_missing_env | join(', ') }}"
+    quiet: true
+  vars:
+    __remotebrowser_present_env: "{{ __remotebrowser_merged_env | dict2items | selectattr('value') | map(attribute='key') }}"
+    __remotebrowser_missing_env: "{{ __remotebrowser_required_env | difference(__remotebrowser_present_env) | sort }}"
+
+- name: Check that PUBLIC_ORIGIN is an HTTPS origin
+  ansible.builtin.assert:
+    that: __remotebrowser_merged_env.PUBLIC_ORIGIN is match('https://[^/?#\s]+$')
+    fail_msg: PUBLIC_ORIGIN must be an https address without a path, for example https://browser.example.com.
+    quiet: true
+
+- name: Check that DATABASE_URL is a Postgres address
+  ansible.builtin.assert:
+    that: __remotebrowser_merged_env.DATABASE_URL is match('postgres(ql)?://')
+    fail_msg: DATABASE_URL must look like postgres://user:password@host:5432/dbname.
+    quiet: true
+
+- name: Check that the secrets are long enough
+  ansible.builtin.assert:
+    that:
+      - __remotebrowser_merged_env.RESOURCE_HMAC_SECRET | length >= __remotebrowser_secret_min_length
+      - __remotebrowser_session_secrets | length > 0
+      - __remotebrowser_session_secrets | map('length') | min >= __remotebrowser_secret_min_length
+    fail_msg: >-
+      RESOURCE_HMAC_SECRET and each SESSION_SECRET need at least {{ __remotebrowser_secret_min_length }} characters.
+      Make one with: openssl rand -hex 32
+    quiet: true
+  vars:
+    __remotebrowser_session_secrets: "{{ __remotebrowser_merged_env.SESSION_SECRET | split(',') | map('trim') | select | list }}"

@@ -1,0 +1,5 @@
+.ansible/
+.collections/
+.venv/
+*.tar.gz
+vault.yml

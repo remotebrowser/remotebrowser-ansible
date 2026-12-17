@@ -1,0 +1,30 @@
+argument_specs:
+  main:
+    short_description: Run Postgres in Docker with a daily backup
+    options:
+      postgres_password:
+        type: str
+        required: true
+        no_log: true
+        description: Password of the database user.
+      postgres_image:
+        type: str
+        description: Docker image of Postgres.
+      postgres_user:
+        type: str
+        description: Name of the database user.
+      postgres_db:
+        type: str
+        description: Name of the database.
+      postgres_port:
+        type: int
+        description: Port on 127.0.0.1.
+      postgres_backup_dir:
+        type: path
+        description: Directory for the backups.
+      postgres_backup_keep_days:
+        type: int
+        description: Number of days to keep a backup.
+      postgres_backup_time:
+        type: str
+        description: Time of the backup, as a systemd calendar expression.

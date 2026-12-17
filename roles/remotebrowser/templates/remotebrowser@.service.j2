@@ -1,0 +1,22 @@
+[Unit]
+Description=Remote Browser on port %i
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=exec
+User={{ remotebrowser_user }}
+Group={{ remotebrowser_user }}
+SupplementaryGroups=kvm docker
+WorkingDirectory={{ remotebrowser_instances_dir }}/%i
+EnvironmentFile={{ remotebrowser_config_dir }}/env
+EnvironmentFile={{ remotebrowser_config_dir }}/%i.env
+ExecStart=/usr/bin/node src/index.js
+KillMode=process
+TimeoutStopSec={{ remotebrowser_stop_timeout }}
+Restart=on-failure
+NoNewPrivileges=true
+SyslogIdentifier=remotebrowser@%i
+
+[Install]
+WantedBy=multi-user.target

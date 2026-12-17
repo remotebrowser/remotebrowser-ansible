@@ -1,0 +1,30 @@
+upstream remotebrowser {
+    include {{ remotebrowser_nginx_upstream_file }};
+}
+
+map $http_x_forwarded_proto $remotebrowser_forwarded_proto {
+    default $http_x_forwarded_proto;
+    "" $scheme;
+}
+
+map $http_upgrade $remotebrowser_connection {
+    default upgrade;
+    "" close;
+}
+
+server {
+    listen {{ remotebrowser_nginx_listen }};
+    server_name {{ remotebrowser_nginx_server_name }};
+
+    location / {
+        proxy_pass http://remotebrowser;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $remotebrowser_forwarded_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $remotebrowser_connection;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+}

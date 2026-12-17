@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Remote Browser
+  description: Runs Postgres in Docker for Remote Browser, with a daily backup
+  license: AGPL-3.0-only
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

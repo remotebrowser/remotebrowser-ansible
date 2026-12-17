@@ -1,0 +1,64 @@
+argument_specs:
+  setup:
+    short_description: Prepare a host to run Remote Browser
+    options:
+      remotebrowser_env:
+        type: dict
+        required: true
+        description: Environment variables of the app. Setup checks that the required ones are present.
+      remotebrowser_extra_env:
+        type: dict
+        description: More environment variables, merged over remotebrowser_env. Useful for one host.
+      remotebrowser_nginx_listen:
+        type: str
+        description: Address or port that nginx listens on.
+      remotebrowser_nginx_server_name:
+        type: str
+        description: Server name of the nginx site.
+      remotebrowser_trusted_proxy_hops:
+        type: int
+        description: Number of proxies in front of the app, with nginx included.
+      remotebrowser_ports:
+        type: list
+        elements: int
+        description: Two local ports. Each deploy moves the app from one to the other.
+      remotebrowser_data_dir:
+        type: path
+        description: Home directory of the app.
+      remotebrowser_vm_data_dir:
+        type: path
+        description: Directory for the VM images, snapshots and disks.
+      remotebrowser_vm_disk_uuid:
+        type: str
+        description: UUID of an ext4 disk to mount on remotebrowser_vm_data_dir.
+      remotebrowser_uid:
+        type: str
+        description: Fixed user and group ID of the service user.
+      remotebrowser_docker_packages:
+        type: list
+        elements: str
+        description: Packages that install Docker. Use an empty list when Docker is already installed.
+  deploy:
+    short_description: Deploy one version of Remote Browser on a prepared host
+    options:
+      remotebrowser_version:
+        type: str
+        description: Branch, tag or commit to deploy.
+      remotebrowser_repo:
+        type: str
+        description: Git repository of the app.
+      remotebrowser_keep_releases:
+        type: int
+        description: Number of releases to keep on the host.
+      remotebrowser_local_cache:
+        type: path
+        description: Directory on the control node that keeps the code between deploys.
+      remotebrowser_extensions_src:
+        type: path
+        description: Local directory to copy into vm/extensions, for app versions that have it.
+      remotebrowser_health_timeout:
+        type: int
+        description: Seconds to wait until the new server listens.
+      remotebrowser_vm_build_timeout:
+        type: int
+        description: Seconds to wait for the VM images.

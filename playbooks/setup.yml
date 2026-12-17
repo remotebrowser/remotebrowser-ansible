@@ -1,0 +1,17 @@
+- name: Prepare the hosts for Remote Browser
+  hosts: "{{ target | default('remotebrowser') }}"
+  tasks:
+    - name: Set up the host
+      ansible.builtin.import_role:
+        name: remotebrowser.remotebrowser.remotebrowser
+        tasks_from: setup
+
+    - name: Run Postgres on the host
+      ansible.builtin.import_role:
+        name: remotebrowser.remotebrowser.postgres
+      when: postgres_enabled
+
+    - name: Serve HTTPS with Tailscale
+      ansible.builtin.import_role:
+        name: remotebrowser.remotebrowser.tailscale
+      when: tailscale_enabled

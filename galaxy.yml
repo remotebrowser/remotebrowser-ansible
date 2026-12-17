@@ -1,0 +1,29 @@
+namespace: remotebrowser
+name: remotebrowser
+version: 0.1.0
+readme: README.md
+authors:
+  - Remote Browser
+description: Runs Remote Browser on your own server with systemd and nginx
+license_file: LICENSE
+tags:
+  - application
+  - browser
+  - linux
+repository: https://github.com/remotebrowser/remotebrowser-ansible
+documentation: https://github.com/remotebrowser/remotebrowser-ansible#readme
+issues: https://github.com/remotebrowser/remotebrowser-ansible/issues
+homepage: https://github.com/remotebrowser/remotebrowser
+build_ignore:
+  - .ansible
+  - .ansible-lint
+  - ansible.cfg
+  - .collections
+  - .github
+  - .gitignore
+  - .python-version
+  - .venv
+  - "*.tar.gz"
+  - pyproject.toml
+  - tests
+  - uv.lock

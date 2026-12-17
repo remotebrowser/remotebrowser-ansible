@@ -1,0 +1,28 @@
+remotebrowser_repo: https://github.com/remotebrowser/remotebrowser.git
+remotebrowser_version: main
+remotebrowser_local_cache: "{{ '~/.cache/remotebrowser-ansible' | expanduser }}"
+remotebrowser_user: remotebrowser
+remotebrowser_root: /srv/remotebrowser
+remotebrowser_releases_dir: "{{ remotebrowser_root }}/releases"
+remotebrowser_instances_dir: "{{ remotebrowser_root }}/instances"
+remotebrowser_keep_releases: 3
+remotebrowser_config_dir: /etc/remotebrowser
+remotebrowser_data_dir: /var/lib/remotebrowser
+remotebrowser_vm_data_dir: "{{ remotebrowser_data_dir }}/vm"
+remotebrowser_extensions_src: ""
+remotebrowser_ports: [3001, 3002]
+remotebrowser_shutdown_timeout: 25
+remotebrowser_stop_timeout: "{{ remotebrowser_shutdown_timeout + 30 }}"
+remotebrowser_health_timeout: 120
+remotebrowser_vm_build_timeout: 3600
+remotebrowser_proxy_switch_seconds: 2
+remotebrowser_node_major: 24
+remotebrowser_docker_packages: [docker.io, docker-buildx]
+remotebrowser_nginx_listen: 80
+remotebrowser_trusted_proxy_hops: 1
+remotebrowser_nginx_server_name: _
+remotebrowser_nginx_upstream_file: /etc/nginx/remotebrowser-upstream.conf
+remotebrowser_env: {}
+remotebrowser_uid: ""
+remotebrowser_vm_disk_uuid: ""
+remotebrowser_extra_env: {}

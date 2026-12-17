@@ -1,0 +1,25 @@
+- name: Mount the VM data disk at boot, when it is attached
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^\S+\s+{{ remotebrowser_vm_data_dir | regex_escape }}\s'
+    line: "UUID={{ remotebrowser_vm_disk_uuid }} {{ remotebrowser_vm_data_dir }} ext4 discard,defaults,nofail 0 2"
+
+- name: Look for the VM data disk
+  ansible.builtin.stat:
+    path: /dev/disk/by-uuid/{{ remotebrowser_vm_disk_uuid }}
+  register: __remotebrowser_vm_disk
+
+- name: Check whether the VM data disk is mounted
+  ansible.builtin.command:
+    argv: [findmnt, --target, "{{ remotebrowser_vm_data_dir }}", --source, "UUID={{ remotebrowser_vm_disk_uuid }}"]
+  register: __remotebrowser_vm_disk_mounted
+  changed_when: false
+  failed_when: false
+
+- name: Mount the VM data disk now
+  ansible.builtin.command:
+    argv: [mount, "{{ remotebrowser_vm_data_dir }}"]
+  when:
+    - __remotebrowser_vm_disk.stat.exists
+    - __remotebrowser_vm_disk_mounted.rc != 0
+  changed_when: true

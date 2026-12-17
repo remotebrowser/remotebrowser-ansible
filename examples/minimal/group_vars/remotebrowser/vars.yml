@@ -1,0 +1,12 @@
+remotebrowser_nginx_listen: 127.0.0.1:8080
+remotebrowser_trusted_proxy_hops: 2
+
+remotebrowser_env:
+  PUBLIC_ORIGIN: https://browser.example.com
+  DATABASE_URL: "{{ vault_database_url }}"
+  SESSION_SECRET: "{{ vault_session_secret }}"
+  RESOURCE_HMAC_SECRET: "{{ vault_resource_hmac_secret }}"
+  SIGNIN_SENDER_EMAIL: login@example.com
+  SMTP_HOST: smtp.example.com
+  SMTP_USER: "{{ vault_smtp_user }}"
+  SMTP_PASSWORD: "{{ vault_smtp_password }}"

@@ -1,0 +1,20 @@
+- name: Run the preflight checks
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Check that the VM data disk is mounted before the app serves
+  ansible.builtin.command:
+    argv: [findmnt, --source, "UUID={{ remotebrowser_vm_disk_uuid }}", --target, "{{ remotebrowser_vm_data_dir }}"]
+  changed_when: false
+  when: remotebrowser_vm_disk_uuid | length > 0
+
+- name: Pack the revision
+  ansible.builtin.import_tasks: pack.yml
+
+- name: Install the release
+  ansible.builtin.import_tasks: release.yml
+
+- name: Switch to the release
+  ansible.builtin.import_tasks: switch.yml
+
+- name: Remove old releases
+  ansible.builtin.import_tasks: prune.yml

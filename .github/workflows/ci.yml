@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.2.0
+
+      - name: Install Ansible
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ansible-lint
+
+      - name: Build and install the collection
+        run: |
+          uv run ansible-galaxy collection build
+          uv run ansible-galaxy collection install remotebrowser-remotebrowser-*.tar.gz
+
+      - name: Check the playbooks with each example
+        run: |
+          for example in minimal all-in-one; do
+            for playbook in setup deploy; do
+              uv run ansible-playbook --syntax-check -i "examples/$example" "remotebrowser.remotebrowser.$playbook"
+            done
+          done
+
+      - name: Test the settings checks
+        run: uv run ansible-playbook tests/settings.yml

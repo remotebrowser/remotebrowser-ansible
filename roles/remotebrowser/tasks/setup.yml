@@ -1,0 +1,131 @@
+- name: Check the settings
+  ansible.builtin.import_tasks: check-settings.yml
+
+- name: Run the preflight checks
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Add the Node.js repository
+  ansible.builtin.deb822_repository:
+    name: nodesource
+    uris: https://deb.nodesource.com/node_{{ remotebrowser_node_major }}.x
+    suites: nodistro
+    components: main
+    signed_by: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+
+- name: Install the packages
+  ansible.builtin.apt:
+    name: "{{ __remotebrowser_packages + remotebrowser_docker_packages }}"
+    update_cache: true
+  vars:
+    __remotebrowser_qemu_package: "{{ 'qemu-system-arm' if ansible_facts.architecture == 'aarch64' else 'qemu-system-x86' }}"
+    __remotebrowser_packages:
+      - nodejs
+      - "{{ __remotebrowser_qemu_package }}"
+      - qemu-system-modules-opengl
+      - qemu-utils
+      - zstd
+      - gcc
+      - libc6-dev
+      - nginx
+
+- name: Create the service group
+  ansible.builtin.group:
+    name: "{{ remotebrowser_user }}"
+    gid: "{{ remotebrowser_uid if remotebrowser_uid else omit }}"
+    system: true
+
+- name: Create the service user
+  ansible.builtin.user:
+    name: "{{ remotebrowser_user }}"
+    uid: "{{ remotebrowser_uid if remotebrowser_uid else omit }}"
+    group: "{{ remotebrowser_user }}"
+    system: true
+    home: "{{ remotebrowser_data_dir }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    groups: [kvm, docker]
+    append: true
+
+- name: Create the code directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ remotebrowser_root }}"
+    - "{{ remotebrowser_releases_dir }}"
+    - "{{ remotebrowser_instances_dir }}"
+
+- name: Create the data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ remotebrowser_user }}"
+    group: "{{ remotebrowser_user }}"
+    mode: "0750"
+  loop:
+    - "{{ remotebrowser_data_dir }}"
+    - "{{ remotebrowser_vm_data_dir }}"
+
+- name: Mount the VM data disk
+  ansible.builtin.import_tasks: vm-disk.yml
+  when: remotebrowser_vm_disk_uuid | length > 0
+
+- name: Create the config directory
+  ansible.builtin.file:
+    path: "{{ remotebrowser_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ remotebrowser_user }}"
+    mode: "0750"
+
+- name: Write the environment that the next deploy starts with
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ remotebrowser_config_dir }}/env"
+    owner: root
+    group: "{{ remotebrowser_user }}"
+    mode: "0640"
+  no_log: true
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: remotebrowser@.service.j2
+    dest: /etc/systemd/system/remotebrowser@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Point nginx at the first port until the first deploy
+  ansible.builtin.copy:
+    content: "server 127.0.0.1:{{ remotebrowser_ports | first }};\n"
+    dest: "{{ remotebrowser_nginx_upstream_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+  notify: Reload nginx
+
+- name: Install the nginx site
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/conf.d/remotebrowser.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Start nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: started
+    enabled: true

@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Remote Browser
+  description: Serves Remote Browser over HTTPS with Tailscale
+  license: AGPL-3.0-only
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []
