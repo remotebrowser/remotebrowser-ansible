@@ -30,12 +30,10 @@ jobs:
           uv run ansible-galaxy collection build
           uv run ansible-galaxy collection install remotebrowser-remotebrowser-*.tar.gz
 
-      - name: Check the playbooks with each example
+      - name: Check the playbooks with the example
         run: |
-          for example in minimal all-in-one; do
-            for playbook in setup deploy; do
-              uv run ansible-playbook --syntax-check -i "examples/$example" "remotebrowser.remotebrowser.$playbook"
-            done
+          for playbook in setup deploy; do
+            uv run ansible-playbook --syntax-check -i examples/inventory "remotebrowser.remotebrowser.$playbook"
           done
 
       - name: Test the settings checks

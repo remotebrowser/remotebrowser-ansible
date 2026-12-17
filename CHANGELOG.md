@@ -2,4 +2,4 @@
 
 ## 0.1.0
 
-* First version, with the `remotebrowser`, `postgres` and `tailscale` roles.
+* First version, with the `remotebrowser` role.
