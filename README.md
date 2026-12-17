@@ -58,4 +58,4 @@ uv run ansible-playbook tests/settings.yml
 
 ## License
 
-[AGPL-3.0-only](LICENSE)
+[MIT](LICENSE)
