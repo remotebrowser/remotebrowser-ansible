@@ -15,7 +15,7 @@ Runs [Remote Browser](https://github.com/remotebrowser/remotebrowser) on your ow
 1. Install the collection:
 
    ```sh
-   ansible-galaxy collection install git+https://github.com/remotebrowser/remotebrowser-ansible.git
+   ansible-galaxy collection install remotebrowser.remotebrowser
    ```
 
 2. Copy [`examples/inventory`](examples/inventory) to your own project. Change the host name, `PUBLIC_ORIGIN` and the email settings.
